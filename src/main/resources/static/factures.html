@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Factures - Gestion Devis & Factures</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            max-width: 500px;
+            width: 90%;
+        }
+        .btn-group {
+            display: flex;
+            gap: 5px;
+        }
+        .badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .badge-success { background-color: #28a745; color: white; }
+        .badge-warning { background-color: #ffc107; color: black; }
+        .badge-info { background-color: #17a2b8; color: white; }
+        .badge-danger { background-color: #dc3545; color: white; }
+        .badge-secondary { background-color: #6c757d; color: white; }
+        .text-muted { color: #6c757d !important; }
+        .text-danger { color: #dc3545 !important; }
+        .text-warning { color: #ffc107 !important; }
+        .text-center { text-align: center; }
+        .ml-2 { margin-left: 10px; }
+        .mb-3 { margin-bottom: 15px; }
+        .d-flex { display: flex; }
+        .form-control {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            width: 100%;
+        }
+        .table-container {
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background-color: #f8f9fa;
+            font-weight: bold;
+        }
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 14px;
+        }
+        .btn-primary { background-color: #007bff; color: white; }
+        .btn-success { background-color: #28a745; color: white; }
+        .btn-danger { background-color: #dc3545; color: white; }
+        .btn-info { background-color: #17a2b8; color: white; }
+        .btn-warning { background-color: #ffc107; color: black; }
+        .btn-secondary { background-color: #6c757d; color: white; }
+        .btn-sm { padding: 5px 10px; font-size: 12px; }
+        .text-right { text-align: right; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+<nav class="navbar">
+    <a href="/" class="logo">
+        <i class="fas fa-file-invoice-dollar"></i> Gestion<span>Factures</span>
+    </a>
+    <ul class="nav-links">
+        <li><a href="/index.html"><i class="fas fa-tachometer-alt"></i> Dashboard</a></li>
+        <li><a href="/clients.html"><i class="fas fa-users"></i> Clients</a></li>
+        <li><a href="/produits.html"><i class="fas fa-box"></i> Produits</a></li>
+        <li><a href="/devis.html"><i class="fas fa-file-alt"></i> Devis</a></li>
+        <li><a href="/factures.html"><i class="fas fa-receipt"></i> Factures</a></li>
+    </ul>
+</nav>
+
+<div class="container">
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title"><i class="fas fa-receipt"></i> Gestion des Factures</h2>
+            <button class="btn btn-primary" onclick="loadFactures()">
+                <i class="fas fa-sync-alt"></i> Actualiser
+            </button>
+            <button class="btn btn-success ml-2" onclick="createFactureFromDevis()">
+                <i class="fas fa-plus"></i> Créer depuis devis
+            </button>
+            <button class="btn btn-secondary ml-2" onclick="showCreateModal()">
+                <i class="fas fa-file-invoice"></i> Nouvelle facture
+            </button>
+        </div>
+
+        <!-- Search -->
+        <div class="mb-3">
+            <label>Recherche</label>
+            <input type="text" id="searchInput" class="form-control" placeholder="Rechercher par numéro, client..." oninput="searchFactures()">
+        </div>
+
+        <!-- Filtres -->
+        <div class="mb-3">
+            <div class="d-flex">
+                <select id="filterStatut" class="form-control" onchange="filterFactures()">
+                    <option value="">Tous les statuts</option>
+                    <option value="EN_ATTENTE">En attente</option>
+                    <option value="PAYEE">Payée</option>
+                    <option value="PARTIELLEMENT_PAYEE">Partiellement payée</option>
+                    <option value="ANNULEE">Annulée</option>
+                </select>
+                <button class="btn btn-warning ml-2" onclick="showImpayees()">
+                    <i class="fas fa-exclamation-triangle"></i> Voir impayées
+                </button>
+                <button class="btn btn-info ml-2" onclick="exportToExcel()">
+                    <i class="fas fa-file-excel"></i> Exporter
+                </button>
+            </div>
+        </div>
+
+        <!-- Tableau des factures -->
+        <div class="table-container">
+            <table>
+                <thead>
+                <tr>
+                    <th>N° Facture</th>
+                    <th>Client</th>
+                    <th>Date Émission</th>
+                    <th>Échéance</th>
+                    <th>Montant TTC</th>
+                    <th>Statut</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody id="facturesTable">
+                <!-- Les factures seront chargées ici -->
+                <tr><td colspan="7" class="text-center">Chargement...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Résumé -->
+        <div class="mt-3 d-flex justify-between" style="background: #f8f9fa; padding: 10px; border-radius: 4px;">
+            <div>
+                <strong>Total factures:</strong> <span id="totalFacturesCount">0</span>
+            </div>
+            <div>
+                <strong>En attente:</strong> <span id="enAttenteCount" class="text-warning">0</span>
+            </div>
+            <div>
+                <strong>Payées:</strong> <span id="payeesCount" class="text-success">0</span>
+            </div>
+            <div>
+                <strong>Total encaissé:</strong> <span id="totalEncaissement" class="text-success">0 MAD</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal pour créer une facture -->
+<div id="createModal" class="modal" style="display: none;">
+    <div class="modal-content" style="max-width: 600px;">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fas fa-file-invoice"></i> Nouvelle Facture</h3>
+                <button class="btn btn-sm btn-danger" onclick="closeCreateModal()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="card-body">
+                <form id="createForm" onsubmit="createFacture(event)">
+                    <div class="row">
+                        <div class="col-6">
+                            <div class="form-group">
+                                <label>Client *</label>
+                                <select id="clientId" class="form-control" required>
+                                    <option value="">Sélectionner un client...</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="form-group">
+                                <label>Date d'échéance *</label>
+                                <input type="date" id="dateEcheance" class="form-control" required>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Description/Notes</label>
+                        <textarea id="description" class="form-control" rows="2" placeholder="Description de la facture..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Mode de paiement</label>
+                        <select id="modePaiement" class="form-control">
+                            <option value="">À définir plus tard</option>
+                            <option value="VIREMENT_BANCAIRE">Virement bancaire</option>
+                            <option value="CHEQUE">Chèque</option>
+                            <option value="ESPECES">Espèces</option>
+                            <option value="CARTE_BANCAIRE">Carte bancaire</option>
+                        </select>
+                    </div>
+
+                    <div class="text-right">
+                        <button type="submit" class="btn btn-success">
+                            <i class="fas fa-save"></i> Créer la facture
+                        </button>
+                        <button type="button" class="btn btn-secondary" onclick="closeCreateModal()">
+                            <i class="fas fa-times"></i> Annuler
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal pour sélectionner un devis -->
+<div id="selectDevisModal" class="modal" style="display: none;">
+    <div class="modal-content" style="max-width: 800px;">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fas fa-file-alt"></i> Sélectionner un devis</h3>
+                <button class="btn btn-sm btn-danger" onclick="closeDevisModal()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="table-container">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>N° Devis</th>
+                            <th>Client</th>
+                            <th>Date</th>
+                            <th>Total TTC</th>
+                            <th>Statut</th>
+                            <th>Action</th>
+                        </tr>
+                        </thead>
+                        <tbody id="devisTableBody">
+                        <tr><td colspan="6" class="text-center">Chargement des devis...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal pour marquer comme payée -->
+<div id="paiementModal" class="modal" style="display: none;">
+    <div class="modal-content">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fas fa-money-bill-wave"></i> Enregistrer un Paiement</h3>
+                <button class="btn btn-sm btn-danger" onclick="closePaiementModal()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="card-body">
+                <form id="paiementForm" onsubmit="processPaiement(event)">
+                    <input type="hidden" id="factureIdPaiement">
+
+                    <div class="form-group">
+                        <label>Mode de Paiement *</label>
+                        <select id="modePaiementSelect" class="form-control" required>
+                            <option value="">Sélectionner...</option>
+                            <option value="VIREMENT_BANCAIRE">Virement bancaire</option>
+                            <option value="CHEQUE">Chèque</option>
+                            <option value="ESPECES">Espèces</option>
+                            <option value="CARTE_BANCAIRE">Carte bancaire</option>
+                            <option value="AUTRE">Autre</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Montant Payé *</label>
+                        <input type="number" id="montantPaye" class="form-control" step="0.01" min="0.01" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Date du paiement</label>
+                        <input type="date" id="datePaiement" class="form-control" value="">
+                    </div>
+
+                    <div class="text-right">
+                        <button type="submit" class="btn btn-success">
+                            <i class="fas fa-check"></i> Enregistrer le paiement
+                        </button>
+                        <button type="button" class="btn btn-secondary" onclick="closePaiementModal()">
+                            <i class="fas fa-times"></i> Annuler
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let factures = [];
+    let currentFactureId = null;
+    let clients = [];
+
+    // Initialisation
+    document.addEventListener('DOMContentLoaded', function() {
+        loadFactures();
+        loadClients();
+        document.getElementById('dateEcheance').valueAsDate = new Date();
+        document.getElementById('datePaiement').valueAsDate = new Date();
+
+        // Close modals when clicking outside
+        document.addEventListener('click', function(event) {
+            const modals = ['createModal', 'selectDevisModal', 'paiementModal'];
+            modals.forEach(modalId => {
+                const modal = document.getElementById(modalId);
+                if (event.target === modal) {
+                    if (modalId === 'createModal') closeCreateModal();
+                    if (modalId === 'selectDevisModal') closeDevisModal();
+                    if (modalId === 'paiementModal') closePaiementModal();
+                }
+            });
+        });
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'F5') {
+                event.preventDefault();
+                loadFactures();
+            }
+            if (event.key === 'Escape') {
+                if (document.getElementById('createModal').style.display === 'flex') closeCreateModal();
+                if (document.getElementById('selectDevisModal').style.display === 'flex') closeDevisModal();
+                if (document.getElementById('paiementModal').style.display === 'flex') closePaiementModal();
+            }
+        });
+    });
+
+    async function loadFactures() {
+        try {
+            const response = await fetch('/api/factures');
+            if (!response.ok) throw new Error('Erreur de réseau');
+            factures = await response.json();
+            displayFactures(factures);
+            updateSummary();
+        } catch (error) {
+            console.error('Erreur:', error);
+            document.getElementById('facturesTable').innerHTML =
+                '<tr><td colspan="7" class="text-center text-danger">Erreur de chargement</td></tr>';
+        }
+    }
+
+    async function loadClients() {
+        try {
+            const response = await fetch('/api/clients');
+            if (response.ok) {
+                clients = await response.json();
+                const select = document.getElementById('clientId');
+                select.innerHTML = '<option value="">Sélectionner un client...</option>' +
+                    clients.map(client => `<option value="${client.id}">${client.nom} - ${client.email || ''}</option>`).join('');
+            }
+        } catch (error) {
+            console.error('Erreur chargement clients:', error);
+        }
+    }
+
+    function displayFactures(facturesList) {
+        const tbody = document.getElementById('facturesTable');
+        if (!facturesList || facturesList.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center">Aucune facture</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = facturesList.map(facture => {
+            const isOverdue = checkIfOverdue(facture);
+            return `
+                <tr>
+                    <td>
+                        <strong>${facture.numeroFacture || 'N/A'}</strong>
+                        <br>
+                        <small class="text-muted">ID: ${facture.id}</small>
+                    </td>
+                    <td>
+                        <strong>${facture.client?.nom || 'N/A'}</strong>
+                        <br>
+                        <small class="text-muted">${facture.client?.email || ''}</small>
+                    </td>
+                    <td>${formatDate(facture.dateEmission)}</td>
+                    <td>
+                        ${formatDate(facture.dateEcheance)}
+                        ${isOverdue ? '<br><small class="text-danger"><i class="fas fa-exclamation-circle"></i> En retard</small>' : ''}
+                    </td>
+                    <td>
+                        ${formatCurrency(facture.montantTTC || 0)}
+                        ${facture.montantRestant > 0 ? `<br><small class="text-warning">Restant: ${formatCurrency(facture.montantRestant)}</small>` : ''}
+                    </td>
+                    <td>
+                        <span class="badge ${getStatusClass(facture.statut)}">
+                            ${getStatusText(facture.statut)}
+                        </span>
+                    </td>
+                    <td>
+                        <div class="btn-group">
+                            <button class="btn btn-sm btn-info" onclick="viewFacture(${facture.id})" title="Détails">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <button class="btn btn-sm btn-primary" onclick="downloadPDF(${facture.id})" title="PDF">
+                                <i class="fas fa-file-pdf"></i>
+                            </button>
+                            <button class="btn btn-sm btn-success" onclick="openPaiementModal(${facture.id})"
+                                    ${facture.statut === 'PAYEE' ? 'disabled' : ''} title="Payer">
+                                <i class="fas fa-money-bill-wave"></i>
+                            </button>
+                            <button class="btn btn-sm btn-warning" onclick="sendByEmail(${facture.id})" title="Envoyer par email">
+                                <i class="fas fa-envelope"></i>
+                            </button>
+                            <button class="btn btn-sm btn-danger" onclick="annulerFacture(${facture.id})"
+                                    ${facture.statut === 'PAYEE' ? 'disabled' : ''} title="Annuler">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    function updateSummary() {
+        document.getElementById('totalFacturesCount').textContent = factures.length;
+
+        const enAttente = factures.filter(f => f.statut === 'EN_ATTENTE').length;
+        document.getElementById('enAttenteCount').textContent = enAttente;
+
+        const payees = factures.filter(f => f.statut === 'PAYEE').length;
+        document.getElementById('payeesCount').textContent = payees;
+
+        const totalEncaissement = factures
+            .filter(f => f.statut === 'PAYEE')
+            .reduce((sum, f) => sum + (f.montantTTC || 0), 0);
+        document.getElementById('totalEncaissement').textContent = formatCurrency(totalEncaissement);
+    }
+
+    function getStatusClass(statut) {
+        switch(statut) {
+            case 'PAYEE': return 'badge-success';
+            case 'EN_ATTENTE': return 'badge-warning';
+            case 'PARTIELLEMENT_PAYEE': return 'badge-info';
+            case 'ANNULEE': return 'badge-danger';
+            default: return 'badge-secondary';
+        }
+    }
+
+    function getStatusText(statut) {
+        const statusMap = {
+            'EN_ATTENTE': 'En attente',
+            'PAYEE': 'Payée',
+            'PARTIELLEMENT_PAYEE': 'Partiellement payée',
+            'ANNULEE': 'Annulée'
+        };
+        return statusMap[statut] || statut;
+    }
+
+    function formatDate(dateString) {
+        if (!dateString) return 'N/A';
+        try {
+            const date = new Date(dateString);
+            return date.toLocaleDateString('fr-FR');
+        } catch {
+            return dateString;
+        }
+    }
+
+    function formatCurrency(amount) {
+        return new Intl.NumberFormat('fr-FR', {
+            style: 'currency',
+            currency: 'MAD'
+        }).format(amount);
+    }
+
+    function checkIfOverdue(facture) {
+        if (facture.statut === 'PAYEE' || !facture.dateEcheance) return false;
+        try {
+            const today = new Date();
+            const dueDate = new Date(facture.dateEcheance);
+            return facture.statut === 'EN_ATTENTE' && dueDate < today;
+        } catch {
+            return false;
+        }
+    }
+
+    function filterFactures() {
+        const statut = document.getElementById('filterStatut').value;
+        const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+
+        let filtered = factures;
+
+        if (statut) {
+            filtered = filtered.filter(f => f.statut === statut);
+        }
+
+        if (searchTerm) {
+            filtered = filtered.filter(facture =>
+                (facture.numeroFacture && facture.numeroFacture.toLowerCase().includes(searchTerm)) ||
+                (facture.client?.nom && facture.client.nom.toLowerCase().includes(searchTerm)) ||
+                (facture.client?.email && facture.client.email.toLowerCase().includes(searchTerm))
+            );
+        }
+
+        displayFactures(filtered);
+    }
+
+    function searchFactures() {
+        filterFactures();
+    }
+
+    async function showImpayees() {
+        try {
+            const response = await fetch('/api/factures/impayees');
+            if (response.ok) {
+                const impayees = await response.json();
+                displayFactures(impayees);
+                document.getElementById('filterStatut').value = 'EN_ATTENTE';
+                document.getElementById('searchInput').value = '';
+            }
+        } catch (error) {
+            console.error('Erreur:', error);
+        }
+    }
+
+    function showCreateModal() {
+        document.getElementById('createModal').style.display = 'flex';
+    }
+
+    function closeCreateModal() {
+        document.getElementById('createModal').style.display = 'none';
+        document.getElementById('createForm').reset();
+    }
+
+    async function createFacture(event) {
+        event.preventDefault();
+
+        const clientId = document.getElementById('clientId').value;
+        const dateEcheance = document.getElementById('dateEcheance').value;
+        const description = document.getElementById('description').value;
+        const modePaiement = document.getElementById('modePaiement').value;
+
+        const factureData = {
+            clientId: parseInt(clientId),
+            dateEcheance: dateEcheance,
+            description: description,
+            modePaiement: modePaiement
+        };
+
+        try {
+            const response = await fetch('/api/factures/directe', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    clientId: parseInt(clientId),
+                    montantHT: 0,
+                    tva: 0
+                })
+            });
+
+            if (response.ok) {
+                alert('Facture créée avec succès !');
+                closeCreateModal();
+                loadFactures();
+            } else {
+                alert('Erreur lors de la création de la facture');
+            }
+        } catch (error) {
+            console.error('Erreur:', error);
+            alert('Erreur lors de la création de la facture');
+        }
+    }
+
+    function createFactureFromDevis() {
+        loadDevisList();
+        document.getElementById('selectDevisModal').style.display = 'flex';
+    }
+
+    async function loadDevisList() {
+        try {
+            const response = await fetch('/api/devis');
+            const devis = await response.json();
+
+            const tbody = document.getElementById('devisTableBody');
+            tbody.innerHTML = devis
+                .filter(d => d.statut === 'VALIDE')
+                .map(d => `
+                    <tr>
+                        <td>${d.numeroDevis || 'N/A'}</td>
+                        <td>${d.client?.nom || 'N/A'}</td>
+                        <td>${formatDate(d.dateCreation)}</td>
+                        <td>${formatCurrency(d.totalTTC || 0)}</td>
+                        <td><span class="badge badge-success">${d.statut}</span></td>
+                        <td>
+                            <button class="btn btn-sm btn-success" onclick="convertDevisToFacture(${d.id})">
+                                <i class="fas fa-exchange-alt"></i> Convertir
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+
+        } catch (error) {
+            console.error('Erreur:', error);
+        }
+    }
+
+    async function convertDevisToFacture(devisId) {
+        if (!confirm('Convertir ce devis en facture ?')) return;
+
+        try {
+            const response = await fetch(`/api/factures/devis/${devisId}`, {
+                method: 'POST'
+            });
+
+            if (response.ok) {
+                const facture = await response.json();
+                alert(`Facture créée ! N°: ${facture.numeroFacture}`);
+                closeDevisModal();
+                loadFactures();
+            } else {
+                alert('Erreur lors de la conversion du devis');
+            }
+        } catch (error) {
+            console.error('Erreur:', error);
+            alert('Erreur lors de la conversion du devis');
+        }
+    }
+
+    function closeDevisModal() {
+        document.getElementById('selectDevisModal').style.display = 'none';
+    }
+
+    function openPaiementModal(factureId) {
+        currentFactureId = factureId;
+        const facture = factures.find(f => f.id == factureId);
+        if (facture) {
+            document.getElementById('factureIdPaiement').value = factureId;
+            document.getElementById('montantPaye').value = facture.montantRestant || facture.montantTTC || 0;
+            document.getElementById('paiementModal').style.display = 'flex';
+        }
+    }
+
+    function closePaiementModal() {
+        document.getElementById('paiementModal').style.display = 'none';
+        document.getElementById('paiementForm').reset();
+        currentFactureId = null;
+    }
+
+    async function processPaiement(event) {
+        event.preventDefault();
+
+        const modePaiement = document.getElementById('modePaiementSelect').value;
+        const montantPaye = parseFloat(document.getElementById('montantPaye').value);
+        const datePaiement = document.getElementById('datePaiement').value;
+
+        try {
+            const response = await fetch(`/api/factures/${currentFactureId}/payer`, {
+                method: 'PUT',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    modePaiement: modePaiement
+                })
+            });
+
+            if (response.ok) {
+                alert('Paiement enregistré !');
+                closePaiementModal();
+                loadFactures();
+            } else {
+                alert('Erreur lors du paiement');
+            }
+        } catch (error) {
+            console.error('Erreur:', error);
+            alert('Erreur lors du paiement');
+        }
+    }
+
+    async function annulerFacture(factureId) {
+        if (!confirm('Êtes-vous sûr de vouloir annuler cette facture ?')) return;
+
+        try {
+            const response = await fetch(`/api/factures/${factureId}/annuler`, {method: 'PUT'});
+            if (response.ok) {
+                alert('Facture annulée !');
+                loadFactures();
+            } else {
+                alert('Erreur lors de l\'annulation');
+            }
+        } catch (error) {
+            console.error('Erreur:', error);
+            alert('Erreur lors de l\'annulation');
+        }
+    }
+
+    async function downloadPDF(factureId) {
+        try {
+            const response = await fetch(`/api/pdf/facture/${factureId}`);
+            if (!response.ok) {
+                throw new Error('Erreur lors de la génération du PDF');
+            }
+
+            const pdfBlob = await response.blob();
+            const url = window.URL.createObjectURL(pdfBlob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `facture_${factureId}.pdf`;
+            document.body.appendChild(a);
+            a.click();
+
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+        } catch (error) {
+            console.error('Erreur:', error);
+            alert('Impossible de télécharger le PDF');
+        }
+    }
+
+    async function sendByEmail(factureId) {
+        const facture = factures.find(f => f.id == factureId);
+        if (!facture) return;
+
+        const clientEmail = facture.client?.email;
+        let email = '';
+
+        if (clientEmail) {
+            email = prompt(`Envoyer la facture à l'adresse email du client (${clientEmail}) ou entrer une autre adresse:`, clientEmail);
+        } else {
+            email = prompt('Entrez l\'email du destinataire:');
+        }
+
+        if (!email || !email.includes('@')) {
+            alert('Email invalide');
+            return;
+        }
+
+        if (!confirm(`Envoyer la facture à ${email} ?`)) return;
+
+        try {
+            const response = await fetch(`/api/factures/${factureId}/send-email`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({email: email})
+            });
+
+            if (response.ok) {
+                alert('Facture envoyée par email avec succès !');
+            } else {
+                alert('Erreur lors de l\'envoi de l\'email');
+            }
+        } catch (error) {
+            console.error('Erreur:', error);
+            alert('Erreur lors de l\'envoi de l\'email');
+        }
+    }
+
+    function viewFacture(factureId) {
+        alert(`Voir les détails de la facture ${factureId}`);
+        // Pour l'instant on affiche juste une alerte
+        // Plus tard, tu pourras créer une page de détail
+    }
+
+    async function exportToExcel() {
+        try {
+            const response = await fetch('/api/factures/export/excel');
+            if (!response.ok) {
+                throw new Error('Erreur lors de l\'export Excel');
+            }
+
+            const excelBlob = await response.blob();
+            const url = window.URL.createObjectURL(excelBlob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `factures_${new Date().toISOString().split('T')[0]}.xlsx`;
+            document.body.appendChild(a);
+            a.click();
+
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+        } catch (error) {
+            console.error('Erreur:', error);
+            alert('Impossible d\'exporter vers Excel');
+        }
+    }
+</script>
+</body>
+</html>

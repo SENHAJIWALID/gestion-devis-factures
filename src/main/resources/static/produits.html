@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Produits - Gestion Devis & Factures</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+<nav class="navbar">
+    <a href="/" class="logo">
+        <i class="fas fa-file-invoice-dollar"></i> Gestion<span>Factures</span>
+    </a>
+    <ul class="nav-links">
+        <li><a href="/index.html"><i class="fas fa-tachometer-alt"></i> Dashboard</a></li>
+        <li><a href="/clients.html"><i class="fas fa-users"></i> Clients</a></li>
+        <li><a href="/produits.html"><i class="fas fa-box"></i> Produits</a></li>
+        <li><a href="/devis.html"><i class="fas fa-file-alt"></i> Devis</a></li>
+        <li><a href="/factures.html"><i class="fas fa-receipt"></i> Factures</a></li>
+    </ul>
+</nav>
+
+<div class="container">
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title"><i class="fas fa-box"></i> Catalogue des Produits</h2>
+            <button class="btn btn-success" onclick="showAddForm()">
+                <i class="fas fa-plus"></i> Nouveau Produit
+            </button>
+        </div>
+
+        <!-- Formulaire d'ajout -->
+        <div id="addForm" class="mb-3" style="display: none;">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="fas fa-box-open"></i> Ajouter un Produit</h3>
+                    <button class="btn btn-sm btn-danger" onclick="hideAddForm()">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="card-body">
+                    <form id="productForm" onsubmit="addProduct(event)">
+                        <div class="form-group">
+                            <label><i class="fas fa-tag"></i> Nom *</label>
+                            <input type="text" id="nom" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label><i class="fas fa-align-left"></i> Description</label>
+                            <textarea id="description" class="form-control" rows="2"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label><i class="fas fa-money-bill-wave"></i> Prix (MAD) *</label>
+                            <input type="number" id="prix" class="form-control" step="0.01" min="0.01" required>
+                        </div>
+                        <div class="form-group">
+                            <label><i class="fas fa-boxes"></i> Stock *</label>
+                            <input type="number" id="stock" class="form-control" min="0" required>
+                        </div>
+                        <div class="form-group">
+                            <label><i class="fas fa-folder"></i> Catégorie</label>
+                            <input type="text" id="categorie" class="form-control" placeholder="ex: INFORMATIQUE">
+                        </div>
+                        <div class="text-right">
+                            <button type="submit" class="btn btn-success">
+                                <i class="fas fa-save"></i> Enregistrer
+                            </button>
+                            <button type="button" class="btn btn-secondary" onclick="hideAddForm()">
+                                <i class="fas fa-times"></i> Annuler
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tableau des produits -->
+        <div class="table-container">
+            <table>
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Nom</th>
+                    <th>Description</th>
+                    <th>Prix (MAD)</th>
+                    <th>Stock</th>
+                    <th>Catégorie</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody id="productsTable">
+                <!-- Les produits seront chargés ici -->
+                <tr><td colspan="7" class="text-center">Chargement...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    let produits = [];
+
+    async function loadProducts() {
+        try {
+            const response = await fetch('/api/produits');
+            produits = await response.json();
+            displayProducts();
+        } catch (error) {
+            console.error('Erreur:', error);
+            document.getElementById('productsTable').innerHTML =
+                '<tr><td colspan="7" class="text-center text-danger">Erreur de chargement</td></tr>';
+        }
+    }
+
+    function displayProducts() {
+        const tbody = document.getElementById('productsTable');
+        if (produits.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center">Aucun produit</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = produits.map(produit => `
+                <tr>
+                    <td>${produit.id}</td>
+                    <td><strong>${produit.nom}</strong></td>
+                    <td>${produit.description || ''}</td>
+                    <td>${produit.prixUnitaire} MAD</td>
+                    <td>
+                        <span class="badge ${produit.stock > 10 ? 'badge-success' : produit.stock > 0 ? 'badge-warning' : 'badge-danger'}">
+                            ${produit.stock} unités
+                        </span>
+                    </td>
+                    <td>${produit.categorie || ''}</td>
+                    <td>
+                        <button class="btn btn-sm btn-success" onclick="updateStock(${produit.id}, true)">
+                            <i class="fas fa-plus"></i> Stock
+                        </button>
+                        <button class="btn btn-sm btn-warning" onclick="updateStock(${produit.id}, false)">
+                            <i class="fas fa-minus"></i> Stock
+                        </button>
+                        <button class="btn btn-sm btn-primary" onclick="editProduct(${produit.id})">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteProduct(${produit.id})">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+    }
+
+    async function addProduct(event) {
+        event.preventDefault();
+
+        const productData = {
+            nom: document.getElementById('nom').value,
+            description: document.getElementById('description').value,
+            prixUnitaire: parseFloat(document.getElementById('prix').value),
+            stock: parseInt(document.getElementById('stock').value),
+            categorie: document.getElementById('categorie').value
+        };
+
+        try {
+            const response = await fetch('/api/produits', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(productData)
+            });
+
+            if (response.ok) {
+                alert('Produit ajouté !');
+                document.getElementById('productForm').reset();
+                hideAddForm();
+                loadProducts();
+            } else {
+                alert('Erreur lors de l\'ajout');
+            }
+        } catch (error) {
+            console.error('Erreur:', error);
+            alert('Erreur lors de l\'ajout');
+        }
+    }
+
+    async function updateStock(productId, increment) {
+        const quantite = prompt(`Quantité à ${increment ? 'ajouter' : 'retirer'} :`);
+        if (!quantite || isNaN(quantite) || quantite <= 0) return;
+
+        try {
+            const response = await fetch(`/api/produits/${productId}/stock?quantite=${quantite}&increment=${increment}`, {
+                method: 'PUT'
+            });
+
+            if (response.ok) {
+                alert(`Stock ${increment ? 'augmenté' : 'diminué'} !`);
+                loadProducts();
+            }
+        } catch (error) {
+            console.error('Erreur:', error);
+            alert('Erreur lors de la mise à jour du stock');
+        }
+    }
+
+    async function editProduct(id) {
+        const produit = produits.find(p => p.id === id);
+        if (!produit) return;
+
+        const productData = {
+            nom: prompt('Nouveau nom:', produit.nom),
+            description: prompt('Nouvelle description:', produit.description || ''),
+            prixUnitaire: parseFloat(prompt('Nouveau prix (MAD):', produit.prixUnitaire)),
+            stock: parseInt(prompt('Nouveau stock:', produit.stock)),
+            categorie: prompt('Nouvelle catégorie:', produit.categorie || '')
+        };
+
+        try {
+            const response = await fetch(`/api/produits/${id}`, {
+                method: 'PUT',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(productData)
+            });
+
+            if (response.ok) {
+                alert('Produit modifié !');
+                loadProducts();
+            }
+        } catch (error) {
+            console.error('Erreur:', error);
+            alert('Erreur lors de la modification');
+        }
+    }
+
+    async function deleteProduct(id) {
+        if (!confirm('Supprimer ce produit ?')) return;
+
+        try {
+            const response = await fetch(`/api/produits/${id}`, {method: 'DELETE'});
+            if (response.ok) {
+                alert('Produit supprimé !');
+                loadProducts();
+            }
+        } catch (error) {
+            console.error('Erreur:', error);
+            alert('Erreur lors de la suppression');
+        }
+    }
+
+    function showAddForm() {
+        document.getElementById('addForm').style.display = 'block';
+    }
+
+    function hideAddForm() {
+        document.getElementById('addForm').style.display = 'none';
+        document.getElementById('productForm').reset();
+    }
+
+    // Charger au démarrage
+    document.addEventListener('DOMContentLoaded', loadProducts);
+</script>
+</body>
+</html>

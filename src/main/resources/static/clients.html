@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clients - Gestion Devis & Factures</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Add some CSS for better UX */
+        .loading {
+            color: #666;
+            font-style: italic;
+        }
+        .error {
+            color: #dc3545;
+            font-weight: bold;
+        }
+        .success {
+            color: #28a745;
+        }
+    </style>
+</head>
+<body>
+<nav class="navbar">
+    <a href="/" class="logo">
+        <i class="fas fa-file-invoice-dollar"></i> Gestion<span>Factures</span>
+    </a>
+    <ul class="nav-links">
+        <li><a href="/index.html"><i class="fas fa-tachometer-alt"></i> Dashboard</a></li>
+        <li><a href="/clients.html"><i class="fas fa-users"></i> Clients</a></li>
+        <li><a href="/produits.html"><i class="fas fa-box"></i> Produits</a></li>
+        <li><a href="/devis.html"><i class="fas fa-file-alt"></i> Devis</a></li>
+        <li><a href="/factures.html"><i class="fas fa-receipt"></i> Factures</a></li>
+    </ul>
+</nav>
+
+<div class="container">
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title"><i class="fas fa-users"></i> Gestion des Clients</h2>
+            <button class="btn btn-success" onclick="showAddForm()">
+                <i class="fas fa-plus"></i> Nouveau Client
+            </button>
+            <button class="btn btn-primary ml-2" onclick="loadClients()">
+                <i class="fas fa-sync-alt"></i> Actualiser
+            </button>
+        </div>
+
+        <!-- Formulaire d'ajout (caché par défaut) -->
+        <div id="addForm" class="mb-3" style="display: none;">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="fas fa-user-plus"></i> Ajouter un Client</h3>
+                    <button class="btn btn-sm btn-danger" onclick="hideAddForm()">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="card-body">
+                    <form id="clientForm" onsubmit="addClient(event)">
+                        <div class="form-group">
+                            <label><i class="fas fa-user"></i> Nom *</label>
+                            <input type="text" id="nom" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label><i class="fas fa-envelope"></i> Email *</label>
+                            <input type="email" id="email" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label><i class="fas fa-phone"></i> Téléphone</label>
+                            <input type="tel" id="telephone" class="form-control">
+                        </div>
+                        <div class="text-right">
+                            <button type="submit" class="btn btn-success">
+                                <i class="fas fa-save"></i> Enregistrer
+                            </button>
+                            <button type="button" class="btn btn-secondary" onclick="hideAddForm()">
+                                <i class="fas fa-times"></i> Annuler
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tableau des clients -->
+        <div class="table-container">
+            <table>
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Nom</th>
+                    <th>Email</th>
+                    <th>Téléphone</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody id="clientsTable">
+                <!-- Les clients seront chargés ici -->
+                <tr><td colspan="5" class="text-center loading">Chargement des clients...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Debug info (hidden by default) -->
+
+    </div>
+</div>
+
+<script>
+    let clients = [];
+    let debugMode = true; // Set to true to see debug info
+
+    // Debug function
+    function debugLog(message, data = null) {
+        if (debugMode) {
+            console.log(message, data || '');
+            const debugOutput = document.getElementById('debugOutput');
+            const debugInfo = document.getElementById('debugInfo');
+            if (debugOutput) {
+                debugOutput.textContent += new Date().toLocaleTimeString() + ': ' + message + '\n';
+                if (data) debugOutput.textContent += JSON.stringify(data, null, 2) + '\n';
+                debugInfo.style.display = 'block';
+            }
+        }
+    }
+
+    async function loadClients() {
+        try {
+            debugLog('Début du chargement des clients...');
+            document.getElementById('clientsTable').innerHTML = '<tr><td colspan="5" class="text-center loading">Chargement...</td></tr>';
+
+            const response = await fetch('/api/clients');
+            debugLog('Réponse du serveur:', { status: response.status, statusText: response.statusText });
+
+            if (!response.ok) {
+                throw new Error(`Erreur HTTP ${response.status}: ${response.statusText}`);
+            }
+
+            clients = await response.json();
+            debugLog('Clients reçus:', clients);
+
+            displayClients();
+
+        } catch (error) {
+            console.error('Erreur détaillée:', error);
+            debugLog('Erreur lors du chargement:', error.message);
+            document.getElementById('clientsTable').innerHTML =
+                '<tr><td colspan="5" class="text-center error">Erreur de chargement: ' + error.message + '</td></tr>';
+        }
+    }
+
+    function displayClients() {
+        const tbody = document.getElementById('clientsTable');
+        if (!clients || clients.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center">Aucun client trouvé</td></tr>';
+            debugLog('Aucun client à afficher');
+            return;
+        }
+
+        tbody.innerHTML = clients.map(client => {
+            // Handle null/undefined values
+            const id = client.id || 'N/A';
+            const nom = client.nom || '';
+            const email = client.email || '';
+            const telephone = client.telephone || '';
+
+            return `
+                <tr>
+                    <td>${id}</td>
+                    <td><strong>${nom}</strong></td>
+                    <td>${email}</td>
+                    <td>${telephone}</td>
+                    <td>
+                        <button class="btn btn-sm btn-primary" onclick="editClient(${id})" title="Modifier">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteClient(${id})" title="Supprimer">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+
+        debugLog(`Affichage de ${clients.length} client(s)`);
+    }
+
+    async function addClient(event) {
+        event.preventDefault();
+
+        const nom = document.getElementById('nom').value.trim();
+        const email = document.getElementById('email').value.trim();
+        const telephone = document.getElementById('telephone').value.trim();
+
+        if (!nom || !email) {
+            alert('Le nom et l\'email sont obligatoires!');
+            return;
+        }
+
+        const clientData = {
+            nom: nom,
+            email: email,
+            telephone: telephone || null
+        };
+
+        debugLog('Envoi des données client:', clientData);
+
+        try {
+            const response = await fetch('/api/clients', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify(clientData)
+            });
+
+            debugLog('Réponse de création:', { status: response.status, statusText: response.statusText });
+
+            if (response.ok) {
+                const newClient = await response.json();
+                debugLog('Client créé avec succès:', newClient);
+
+                alert('✅ Client ajouté avec succès!');
+                document.getElementById('clientForm').reset();
+                hideAddForm();
+
+                // Force reload the list
+                await loadClients();
+
+            } else if (response.status === 400) {
+                const errorText = await response.text();
+                debugLog('Erreur 400:', errorText);
+                alert('❌ Erreur: ' + (errorText || 'Données invalides ou email déjà utilisé'));
+            } else {
+                debugLog('Erreur inconnue:', response);
+                alert('❌ Erreur lors de l\'ajout du client (code: ' + response.status + ')');
+            }
+        } catch (error) {
+            console.error('Erreur détaillée:', error);
+            debugLog('Erreur réseau:', error.message);
+            alert('❌ Erreur réseau: ' + error.message);
+        }
+    }
+
+    async function deleteClient(id) {
+        if (!id) {
+            alert('ID client invalide');
+            return;
+        }
+
+        if (!confirm('Êtes-vous sûr de vouloir supprimer ce client ?')) return;
+
+        debugLog('Suppression du client ID:', id);
+
+        try {
+            const response = await fetch(`/api/clients/${id}`, {
+                method: 'DELETE'
+            });
+
+            debugLog('Réponse de suppression:', { status: response.status, statusText: response.statusText });
+
+            if (response.ok || response.status === 204) {
+                alert('✅ Client supprimé avec succès!');
+                await loadClients();
+            } else if (response.status === 404) {
+                alert('❌ Client non trouvé');
+            } else {
+                alert('❌ Erreur lors de la suppression');
+            }
+        } catch (error) {
+            console.error('Erreur:', error);
+            debugLog('Erreur de suppression:', error.message);
+            alert('❌ Erreur lors de la suppression: ' + error.message);
+        }
+    }
+
+    async function editClient(id) {
+        if (!id) {
+            alert('ID client invalide');
+            return;
+        }
+
+        const client = clients.find(c => c.id == id);
+        if (!client) {
+            alert('Client non trouvé');
+            return;
+        }
+
+        const newName = prompt('Nouveau nom:', client.nom || '');
+        if (newName === null) return;
+
+        const newEmail = prompt('Nouvel email:', client.email || '');
+        if (newEmail === null) return;
+
+        const newPhone = prompt('Nouveau téléphone:', client.telephone || '');
+
+        const clientData = {
+            nom: newName.trim(),
+            email: newEmail.trim(),
+            telephone: newPhone.trim() || null
+        };
+
+        if (!clientData.nom || !clientData.email) {
+            alert('Le nom et l\'email sont obligatoires!');
+            return;
+        }
+
+        debugLog('Mise à jour du client ID:', id);
+        debugLog('Nouvelles données:', clientData);
+
+        try {
+            const response = await fetch(`/api/clients/${id}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify(clientData)
+            });
+
+            debugLog('Réponse de mise à jour:', { status: response.status, statusText: response.statusText });
+
+            if (response.ok) {
+                const updatedClient = await response.json();
+                debugLog('Client mis à jour:', updatedClient);
+
+                alert('✅ Client modifié avec succès!');
+                await loadClients();
+            } else if (response.status === 404) {
+                alert('❌ Client non trouvé');
+            } else {
+                alert('❌ Erreur lors de la modification');
+            }
+        } catch (error) {
+            console.error('Erreur:', error);
+            debugLog('Erreur de modification:', error.message);
+            alert('❌ Erreur lors de la modification: ' + error.message);
+        }
+    }
+
+    function showAddForm() {
+        document.getElementById('addForm').style.display = 'block';
+        document.getElementById('nom').focus();
+    }
+
+    function hideAddForm() {
+        document.getElementById('addForm').style.display = 'none';
+        document.getElementById('clientForm').reset();
+    }
+
+    // Charger au démarrage
+    document.addEventListener('DOMContentLoaded', function() {
+        debugLog('Page chargée - Initialisation...');
+        loadClients();
+
+        // Test API connection
+        setTimeout(async () => {
+            try {
+                const testResponse = await fetch('/api/clients');
+                debugLog('Test API - Status:', testResponse.status);
+            } catch (error) {
+                debugLog('Test API - Erreur:', error.message);
+            }
+        }, 1000);
+    });
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', function(event) {
+        // F5 to refresh
+        if (event.key === 'F5') {
+            event.preventDefault();
+            loadClients();
+        }
+        // Escape to hide add form
+        if (event.key === 'Escape' && document.getElementById('addForm').style.display === 'block') {
+            hideAddForm();
+        }
+    });
+</script>
+</body>
+</html>

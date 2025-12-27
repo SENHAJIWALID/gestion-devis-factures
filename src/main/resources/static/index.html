@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Gestion Devis & Factures</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+<nav class="navbar">
+    <a href="/" class="logo">
+        <i class="fas fa-file-invoice-dollar"></i> Gestion<span>Factures</span>
+    </a>
+    <ul class="nav-links">
+        <li><a href="/index.html"><i class="fas fa-tachometer-alt"></i> Dashboard</a></li>
+        <li><a href="/clients.html"><i class="fas fa-users"></i> Clients</a></li>
+        <li><a href="/produits.html"><i class="fas fa-box"></i> Produits</a></li>
+        <li><a href="/devis.html"><i class="fas fa-file-alt"></i> Devis</a></li>
+        <li><a href="/factures.html"><i class="fas fa-receipt"></i> Factures</a></li>
+    </ul>
+</nav>
+
+<div class="container">
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title"><i class="fas fa-tachometer-alt"></i> Tableau de Bord</h2>
+            <button class="btn btn-primary" onclick="loadStats()">
+                <i class="fas fa-sync-alt"></i> Actualiser
+            </button>
+        </div>
+
+        <div id="dashboardStats" class="stats-grid">
+            <div class="stat-card">
+                <i class="fas fa-users fa-3x" style="color: #3498db;"></i>
+                <div class="stat-label">Total Clients</div>
+                <div id="totalClients" class="stat-value">0</div>
+            </div>
+            <div class="stat-card">
+                <i class="fas fa-box fa-3x" style="color: #2ecc71;"></i>
+                <div class="stat-label">Total Produits</div>
+                <div id="totalProduits" class="stat-value">0</div>
+            </div>
+            <div class="stat-card">
+                <i class="fas fa-file-alt fa-3x" style="color: #f39c12;"></i>
+                <div class="stat-label">Devis</div>
+                <div id="totalDevis" class="stat-value">0</div>
+            </div>
+            <div class="stat-card">
+                <i class="fas fa-receipt fa-3x" style="color: #9b59b6;"></i>
+                <div class="stat-label">Factures</div>
+                <div id="totalFactures" class="stat-value">0</div>
+            </div>
+            <div class="stat-card">
+                <i class="fas fa-money-bill-wave fa-3x" style="color: #27ae60;"></i>
+                <div class="stat-label">Chiffre d'Affaires</div>
+                <div id="chiffreAffaires" class="stat-value">0 MAD</div>
+            </div>
+            <div class="stat-card">
+                <i class="fas fa-clock fa-3x" style="color: #e74c3c;"></i>
+                <div class="stat-label">Factures en Attente</div>
+                <div id="facturesEnAttente" class="stat-value">0</div>
+            </div>
+        </div>
+
+        <div class="mt-3 text-center">
+            <a href="/clients.html" class="btn btn-primary">
+                <i class="fas fa-users"></i> Gérer les clients
+            </a>
+            <a href="/devis.html" class="btn btn-success">
+                <i class="fas fa-plus"></i> Créer un devis
+            </a>
+            <a href="/factures.html" class="btn btn-warning">
+                <i class="fas fa-receipt"></i> Voir les factures
+            </a>
+        </div>
+    </div>
+</div>
+
+<script>
+    async function loadStats() {
+        try {
+            // Charger les stats du dashboard
+            const response = await fetch('/api/statistiques/dashboard');
+            const stats = await response.json();
+
+            document.getElementById('totalClients').textContent = stats.total_clients || 0;
+            document.getElementById('facturesEnAttente').textContent = stats.factures_en_attente || 0;
+            document.getElementById('chiffreAffaires').textContent = (stats.chiffre_affaires || 0) + ' MAD';
+
+            // Charger les autres stats
+            const produitsRes = await fetch('/api/produits');
+            const produits = await produitsRes.json();
+            document.getElementById('totalProduits').textContent = produits.length;
+
+            const devisRes = await fetch('/api/devis');
+            const devis = await devisRes.json();
+            document.getElementById('totalDevis').textContent = devis.length;
+
+            const facturesRes = await fetch('/api/factures');
+            const factures = await facturesRes.json();
+            document.getElementById('totalFactures').textContent = factures.length;
+
+        } catch (error) {
+            console.error('Erreur:', error);
+            alert('Erreur de chargement des statistiques');
+        }
+    }
+
+    // Charger au démarrage
+    document.addEventListener('DOMContentLoaded', loadStats);
+</script>
+</body>
+</html>
